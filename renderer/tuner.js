@@ -50,7 +50,7 @@ function buildTunerScale() {
   const parts = [];
   const startP = polar(CX, CY, R_OUTER, -MAX_ANGLE);
   const endP = polar(CX, CY, R_OUTER, MAX_ANGLE);
-  parts.push(`<path d="M ${startP.x} ${startP.y} A ${R_OUTER} ${R_OUTER} 0 0 1 ${endP.x} ${endP.y}" fill="none" stroke="rgba(255,255,255,0.12)" stroke-width="3"/>`);
+  parts.push(`<path d="M ${startP.x} ${startP.y} A ${R_OUTER} ${R_OUTER} 0 0 1 ${endP.x} ${endP.y}" fill="none" style="stroke:color-mix(in srgb, var(--t-haze) 12%, transparent)" stroke-width="3"/>`);
   for (let cents = -50; cents <= 50; cents += 5) {
     const angle = (cents / 50) * MAX_ANGLE;
     const isMajor = cents % 25 === 0;
@@ -58,20 +58,20 @@ function buildTunerScale() {
     const rInner = isMajor ? R_INNER_MAJOR : R_INNER_MINOR;
     const p1 = polar(CX, CY, R_OUTER, angle);
     const p2 = polar(CX, CY, rInner, angle);
-    let stroke = 'rgba(255,255,255,0.35)';
+    let stroke = 'color-mix(in srgb, var(--t-haze) 35%, transparent)';
     let width = 2;
-    if (isCenter) { stroke = '#45d67f'; width = 5; }
-    else if (isMajor) { stroke = 'rgba(232,180,92,0.85)'; width = 3; }
-    parts.push(`<line x1="${p1.x}" y1="${p1.y}" x2="${p2.x}" y2="${p2.y}" stroke="${stroke}" stroke-width="${width}" stroke-linecap="round"/>`);
+    if (isCenter) { stroke = 'var(--t-mint)'; width = 5; }
+    else if (isMajor) { stroke = 'color-mix(in srgb, var(--t-accent) 85%, transparent)'; width = 3; }
+    parts.push(`<line x1="${p1.x}" y1="${p1.y}" x2="${p2.x}" y2="${p2.y}" style="stroke:${stroke}" stroke-width="${width}" stroke-linecap="round"/>`);
     if (isMajor) {
       const lp = polar(CX, CY, R_LABEL, angle);
       const label = cents === 0 ? '0' : (cents > 0 ? '+' + cents : '' + cents);
-      const fill = isCenter ? '#45d67f' : 'rgba(232,180,92,0.75)';
-      parts.push(`<text x="${lp.x}" y="${lp.y + 7}" text-anchor="middle" font-size="22" font-weight="700" fill="${fill}" font-family="ui-monospace, 'Cascadia Mono', 'Segoe UI Mono', Consolas, monospace">${label}</text>`);
+      const fill = isCenter ? 'var(--t-mint)' : 'color-mix(in srgb, var(--t-accent) 75%, transparent)';
+      parts.push(`<text x="${lp.x}" y="${lp.y + 7}" text-anchor="middle" font-size="22" font-weight="700" style="fill:${fill}" font-family="ui-monospace, 'Cascadia Mono', 'Segoe UI Mono', Consolas, monospace">${label}</text>`);
     }
   }
   const topP = polar(CX, CY, R_OUTER + 10, 0);
-  parts.push(`<polygon points="${topP.x},${topP.y + 4} ${topP.x - 9},${topP.y - 13} ${topP.x + 9},${topP.y - 13}" fill="#45d67f" opacity="0.95"/>`);
+  parts.push(`<polygon points="${topP.x},${topP.y + 4} ${topP.x - 9},${topP.y - 13} ${topP.x + 9},${topP.y - 13}" style="fill:var(--t-mint)" opacity="0.95"/>`);
   tunerSvg.innerHTML = parts.join('');
 }
 buildTunerScale();

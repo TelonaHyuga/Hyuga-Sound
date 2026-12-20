@@ -1,4 +1,6 @@
 import { showToast } from './toast.js';
+import './theme.js';          // палитра/скругления/прозрачность — до первого рендера
+import './theme-menu.js';     // кнопка «Темы»
 import { state } from './state.js';
 import { addVerse, renderVerses } from './verses.js';
 import { initBattle } from './battle.js';

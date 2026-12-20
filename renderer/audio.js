@@ -1,6 +1,7 @@
 import { t } from './i18n.js';
 import { showToast } from './toast.js';
 import { getUserMediaWithPreferredDevice } from './audio-input.js';
+import { palette } from './theme.js';
 
 const recBtn = document.getElementById('rec');
 const playBtn = document.getElementById('play');
@@ -63,10 +64,32 @@ let rafId = 0;
 
 let lastFrame = 0;
 
+// Полотно осциллограммы рисуется в canvas, а там CSS-переменные не работают —
+// читаем палитру активной темы в момент смены темы.
+let waveColors = { fill: '#0e1428', grid: 'rgba(42, 58, 94, 0.9)', line: '#7cc4ff' };
+function hexToRgba(hex, a) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || '').trim());
+  if (!m) return hex;
+  const n = parseInt(m[1], 16);
+  return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${a})`;
+}
+function readWaveColors() {
+  const p = palette();
+  if (p['canvas-fill']) waveColors.fill = p['canvas-fill'];
+  if (p['canvas-grid']) waveColors.grid = hexToRgba(p['canvas-grid'], 0.9);
+  if (p.cyan) waveColors.line = p.cyan;
+}
+readWaveColors();
+window.addEventListener('theme:changed', () => {
+  readWaveColors();
+  quietDrawn = false;
+  if (!rafId) drawCenterLine();
+});
+
 function drawBase() {
-  waveCtx.fillStyle = '#0e1428';
+  waveCtx.fillStyle = waveColors.fill;
   waveCtx.fillRect(0, 0, cssW, cssH);
-  waveCtx.strokeStyle = 'rgba(42, 58, 94, 0.9)';
+  waveCtx.strokeStyle = waveColors.grid;
   waveCtx.lineWidth = 1;
   waveCtx.beginPath();
   waveCtx.moveTo(0, cssH / 2);
@@ -115,7 +138,7 @@ function drawWave(ts) {
   quietDrawn = false;
 
   drawBase();
-  waveCtx.strokeStyle = '#7cc4ff';
+  waveCtx.strokeStyle = waveColors.line;
   waveCtx.lineWidth = 2;
   waveCtx.lineJoin = 'round';
   waveCtx.beginPath();

@@ -1,4 +1,5 @@
 import { state } from './state.js';
+import { uiGet, uiSet } from './ui.js';
 import { t } from './i18n.js';
 import { askText, askChoice } from './input-modal.js';
 import { notifySceneChanged } from './scene.js';
@@ -14,6 +15,11 @@ const closeBtn = document.getElementById('structureClose');
 
 const rows = new Map();   // key -> { el, sig }
 
+// Запоминать, открыта ли панель, между перезапусками.
+const PREF_KEY = 'hyuga.ui.structureOpen';
+const savedPref = () => uiGet(PREF_KEY, null);
+const savePref = (open) => uiSet(PREF_KEY, open ? '1' : '0');
+
 // ---- Открытие / закрытие сайдбара ----
 function openSidebar() {
   if (!sidebar) return;
@@ -25,6 +31,7 @@ function openSidebar() {
     toggleBtn.setAttribute('aria-expanded', 'true');
     toggleBtn.title = t('structure.closeBtn');
   }
+  savePref(true);
   renderStructure();
 }
 function closeSidebar() {
@@ -39,6 +46,7 @@ function closeSidebar() {
     toggleBtn.setAttribute('aria-expanded', 'false');
     toggleBtn.title = t('structure.open');
   }
+  savePref(false);
 }
 if (toggleBtn) toggleBtn.addEventListener('click', () => {
   if (sidebar.classList.contains('hidden')) openSidebar(); else closeSidebar();
@@ -363,5 +371,16 @@ window.addEventListener('langchange', () => {
   renderStructure();
 });
 
-// Уже 1240px панель перекрывает контент (media-запрос в CSS) — стартуем свёрнутой
-if (window.innerWidth <= 1240) closeSidebar(); else openSidebar();
+// Сохранённый выбор пользователя важнее ширины окна: при 1240px и меньше
+// панель и так спроектирована как наложение (см. @media в styles.css).
+// Ширина решает только самый первый запуск, когда значения ещё нет.
+function initSidebar() {
+  const pref = savedPref();
+  if (pref === '1') return openSidebar();
+  if (pref === '0') return closeSidebar();
+  if (window.innerWidth <= 1240) closeSidebar(); else openSidebar();
+}
+initSidebar();
+
+// Крестик в шапке панели — тот же closeSidebar, что и у кнопки ☰.
+if (closeBtn) closeBtn.addEventListener('click', () => closeSidebar());

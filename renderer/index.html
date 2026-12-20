@@ -40,6 +40,18 @@
   </div>
 
   <div class="top-actions">
+    <div class="theme-host">
+      <button id="themeBtn" class="about-btn" data-i18n-title="theme.title" title="Темы"
+              aria-haspopup="dialog" aria-expanded="false" aria-controls="themeMenu"><svg class="theme-icon-t" width="18" height="18" viewBox="0 0 20 20" aria-hidden="true">
+        <g fill="currentColor">
+          <path d="M2 2.6h16v1.8H2z"/>
+          <path d="M2 2.6h1.7v3.6H2z"/><path d="M16.3 2.6H18v3.6h-1.7z"/>
+          <path d="M8.6 4h2.8v11.4H8.6z"/>
+          <path d="M5.4 15h9.2v1.8H5.4z"/>
+        </g>
+      </svg></button>
+      <div id="themeMenu" class="theme-menu" role="menu" aria-label="Темы"></div>
+    </div>
     <button id="langToggleBtn" class="about-btn about-btn-lang" aria-label="Switch language">RU</button>
     <button id="aboutBtn" class="about-btn" data-i18n-title="about.title" title="О программе"
             aria-haspopup="dialog">i</button>
@@ -206,6 +218,14 @@
 
   <div id="structure-wrapper" class="structure-wrapper-sidebar"></div>
 </aside>
+
+<!-- Редактор темы -->
+<div id="themeOverlay" class="theme-overlay" role="dialog" aria-modal="true" aria-labelledby="themeOverlayTitle">
+  <div class="theme-modal">
+    <h3 id="themeOverlayTitle" hidden>Тема</h3>
+  </div>
+</div>
+<input type="file" id="themeFileInput" accept=".theme,application/json" hidden>
 
 <!-- Мини-модалка ввода (замена prompt / confirm) -->
 <div id="inputModalOverlay" class="input-modal-overlay" role="dialog" aria-modal="true" aria-labelledby="inputModalTitle">

@@ -1,6 +1,6 @@
 # Maintainer: Telona Hyuga <your-email@example.com>
 pkgname=hyuga-sound
-pkgver=4.0.0
+pkgver=5.0.0
 pkgrel=1
 pkgdesc="Hyuga Sound - Guitar Toolkit (Electron)"
 arch=('x86_64')
