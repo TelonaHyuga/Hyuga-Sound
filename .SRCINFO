@@ -1,0 +1,22 @@
+pkgbase = hyuga-sound
+	pkgdesc = Hyuga Sound - Guitar Toolkit (Electron)
+	pkgver = 3.8.2
+	pkgrel = 1
+	url = https://github.com/TelonaHyuga/Hyuga-Sound
+	arch = x86_64
+	license = GPL-3.0-or-later
+	makedepends = nodejs
+	makedepends = npm
+	depends = gtk3
+	depends = nss
+	depends = libxss
+	depends = libasound
+	depends = libxtst
+	depends = libnotify
+	optdepends = ffmpeg: if the toolkit shells out to ffmpeg for audio processing
+	options = !strip
+	options = !debug
+	source = hyuga-sound-3.8.2.tar.gz::https://github.com/TelonaHyuga/Hyuga-Sound/archive/refs/tags/3.8.2.tar.gz
+	sha256sums = 4835b073271c3cc7bc5bec0065f539812ec7cbe08da4ce44e858c4a99aef0afa
+
+pkgname = hyuga-sound

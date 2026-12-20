@@ -3,7 +3,7 @@
 // Флаг «первый запуск» = отсутствие ключа 'hyuga-sound-lang' в localStorage
 // (тот же ключ, что использует i18n.js).
 
-import { setLang } from './i18n.js';
+import { setLang, t } from './i18n.js';
 
 const I18N_STORAGE_KEY = 'hyuga-sound-lang';
 
@@ -13,7 +13,8 @@ const LANGUAGES = [
 ];
 
 function alreadyChosen() {
-  return localStorage.getItem(I18N_STORAGE_KEY) !== null;
+  try { return localStorage.getItem(I18N_STORAGE_KEY) !== null; }
+  catch (e) { return true; }   // нет хранилища — не показываем окно каждый запуск
 }
 
 export async function runFirstRunFlow() {
@@ -26,13 +27,13 @@ export async function runFirstRunFlow() {
     // на каком языке говорить с пользователем.
     overlay.innerHTML = `
       <div class="first-run-dialog">
-        <h2>Выберите язык / Choose language</h2>
-        <p class="first-run-sub">
-          Позже можно изменить в меню «О программе».<br>
-          You can change this later in the "About" menu.
-        </p>
+        <h2></h2>
+        <p class="first-run-sub"></p>
         <div class="first-run-buttons"></div>
       </div>`;
+
+    overlay.querySelector('h2').textContent = t('firstRun.title');
+    overlay.querySelector('.first-run-sub').textContent = t('firstRun.sub');
 
     const buttons = overlay.querySelector('.first-run-buttons');
     LANGUAGES.forEach(({ code, label }) => {
@@ -48,5 +49,6 @@ export async function runFirstRunFlow() {
     });
 
     document.body.appendChild(overlay);
+    setTimeout(() => buttons.firstElementChild && buttons.firstElementChild.focus(), 30);
   });
 }

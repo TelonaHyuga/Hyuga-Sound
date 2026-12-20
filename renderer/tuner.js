@@ -1,7 +1,9 @@
 import { PitchDetector } from "./vendor/pitchy.js";
 import { t } from './i18n.js';
 import { getUserMediaWithPreferredDevice } from './audio-input.js';
+import { showToast } from './toast.js';
 
+const tunerPanel = document.getElementById('tuner-panel');
 const tunerNoteEl = document.getElementById('tunerNote');
 const tunerFreqEl = document.getElementById('tunerFreq');
 const tunerCentsEl = document.getElementById('tunerCents');
@@ -13,19 +15,31 @@ const tunerSvg = document.getElementById('tunerSvg');
 let tunerStream = null;
 let tunerAudioCtx = null;
 let tunerAnalyser = null;
-let tunerRafId = null;
+let tunerRafId = 0;
 let tunerDetector = null;
 let tunerBuffer = null;
 
-// Текущее состояние, чтобы при смене языка можно было мгновенно перерисовать подпись
-let lastCents = null;       // null = нет сигнала, иначе число
-let tunerActive = false;
+let lastCents = null;
+let tunerActive = false;    // микрофон захвачен и анализ идёт
+let lastGoodPitch = 0;      // последняя уверенная частота
+let goodPitchAt = 0;
+let startedAt = 0;          // для подсказки «тихо — нет сигнала»
+let noSignalHinted = false;
+let peakClarity = 0;        // максимальная уверенность за сессию (для подсказки)
 
 const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 const GAUGE_W = 760, GAUGE_H = 400;
 const CX = GAUGE_W / 2, CY = GAUGE_H - 20;
 const R_OUTER = 340, R_INNER_MAJOR = 290, R_INNER_MINOR = 310, R_LABEL = 250;
 const MAX_ANGLE = 45;
+// Детекцию питча (YIN) считаем не чаще ~33 Гц: стрелка успевает за ударом, CPU не забит.
+const DETECT_INTERVAL_MS = 30;
+// Порог как в исходной версии. Никакой «гистерезис-фильтрации» по соседней ноте:
+// при смене струны она блокировала приём и индикатор навсегда оставался пустым.
+const CLARITY_MIN = 0.85;
+// Нота «держится» ещё столько же времени после пропадания сигнала (мс), чтобы
+// индикатор не мигал «—» между колебаниями струны.
+const HOLD_MS = 320;
 
 function polar(cx, cy, r, angleDeg) {
   const rad = (angleDeg - 90) * Math.PI / 180;
@@ -33,10 +47,10 @@ function polar(cx, cy, r, angleDeg) {
 }
 
 function buildTunerScale() {
-  let svg = '';
+  const parts = [];
   const startP = polar(CX, CY, R_OUTER, -MAX_ANGLE);
   const endP = polar(CX, CY, R_OUTER, MAX_ANGLE);
-  svg += `<path d="M ${startP.x} ${startP.y} A ${R_OUTER} ${R_OUTER} 0 0 1 ${endP.x} ${endP.y}" fill="none" stroke="rgba(255,255,255,0.12)" stroke-width="3"/>`;
+  parts.push(`<path d="M ${startP.x} ${startP.y} A ${R_OUTER} ${R_OUTER} 0 0 1 ${endP.x} ${endP.y}" fill="none" stroke="rgba(255,255,255,0.12)" stroke-width="3"/>`);
   for (let cents = -50; cents <= 50; cents += 5) {
     const angle = (cents / 50) * MAX_ANGLE;
     const isMajor = cents % 25 === 0;
@@ -46,19 +60,19 @@ function buildTunerScale() {
     const p2 = polar(CX, CY, rInner, angle);
     let stroke = 'rgba(255,255,255,0.35)';
     let width = 2;
-    if (isCenter) { stroke = '#2ecc71'; width = 5; }
-    else if (isMajor) { stroke = 'rgba(255,255,255,0.7)'; width = 3; }
-    svg += `<line x1="${p1.x}" y1="${p1.y}" x2="${p2.x}" y2="${p2.y}" stroke="${stroke}" stroke-width="${width}" stroke-linecap="round"/>`;
+    if (isCenter) { stroke = '#45d67f'; width = 5; }
+    else if (isMajor) { stroke = 'rgba(232,180,92,0.85)'; width = 3; }
+    parts.push(`<line x1="${p1.x}" y1="${p1.y}" x2="${p2.x}" y2="${p2.y}" stroke="${stroke}" stroke-width="${width}" stroke-linecap="round"/>`);
     if (isMajor) {
       const lp = polar(CX, CY, R_LABEL, angle);
       const label = cents === 0 ? '0' : (cents > 0 ? '+' + cents : '' + cents);
-      const fill = isCenter ? '#2ecc71' : 'rgba(255,255,255,0.65)';
-      svg += `<text x="${lp.x}" y="${lp.y + 7}" text-anchor="middle" font-size="22" font-weight="600" fill="${fill}" font-family="'Segoe UI', system-ui, sans-serif">${label}</text>`;
+      const fill = isCenter ? '#45d67f' : 'rgba(232,180,92,0.75)';
+      parts.push(`<text x="${lp.x}" y="${lp.y + 7}" text-anchor="middle" font-size="22" font-weight="700" fill="${fill}" font-family="ui-monospace, 'Cascadia Mono', 'Segoe UI Mono', Consolas, monospace">${label}</text>`);
     }
   }
   const topP = polar(CX, CY, R_OUTER + 10, 0);
-  svg += `<polygon points="${topP.x},${topP.y + 4} ${topP.x - 9},${topP.y - 13} ${topP.x + 9},${topP.y - 13}" fill="#2ecc71" opacity="0.9"/>`;
-  tunerSvg.innerHTML = svg;
+  parts.push(`<polygon points="${topP.x},${topP.y + 4} ${topP.x - 9},${topP.y - 13} ${topP.x + 9},${topP.y - 13}" fill="#45d67f" opacity="0.95"/>`);
+  tunerSvg.innerHTML = parts.join('');
 }
 buildTunerScale();
 
@@ -75,44 +89,179 @@ function centsLabel(cents) {
   if (cents === null) return t('tuner.listening');
   const absCents = Math.abs(cents);
   if (absCents < 5) return t('tuner.intune');
-  if (cents < 0) return t('tuner.flat', { cents: cents.toFixed(1) });
-  return t('tuner.sharp', { cents: cents.toFixed(1) });
+  if (cents < 0) return t('tuner.flat', { cents: absCents.toFixed(1) });
+  return t('tuner.sharp', { cents: absCents.toFixed(1) });
 }
 
-function updateTunerUI(freq) {
+// Пишем в DOM только когда значение реально изменилось
+let uiState = { note: '', freq: '', cls: '', label: '', cents: 0 };
+
+function setNeedle(cls, angle) {
+  if (uiState.cls !== cls) {
+    uiState.cls = cls;
+    tunerNeedle.className = 'tuner-needle' + (cls ? ' ' + cls : '');
+  }
+  const rounded = Math.round(angle * 10) / 10;
+  if (uiState.cents !== rounded) {
+    uiState.cents = rounded;
+    tunerNeedle.style.transform = `translateX(-50%) rotate(${rounded}deg)`;
+  }
+}
+
+function setNoteState(on) {
+  if (uiState.caught === on) return;
+  uiState.caught = on;
+  tunerPanel.classList.toggle('has-note', on);
+}
+
+function setTunerState(cls) {
+  if (uiState.tstate === cls) return;
+  uiState.tstate = cls;
+  tunerPanel.classList.remove('st-intune', 'st-flat', 'st-sharp');
+  if (cls) tunerPanel.classList.add('st-' + cls);
+}
+
+// «G#2» → «G» + <span class="tn-alt">#2</span>: альтерация и октава читаются отдельно,
+// и их цвет показывает «ниже/выше/в строю» без dependence на GPU
+let noteStyleChecked = false;
+// Если среда (битый GPU-процесс, странный флаг) всё же обнулила заливку текста —
+// включаем жёсткий солидный цвет, чтобы нота была видна在任何 условиях.
+function ensureNotePainable() {
+  if (noteStyleChecked) return;
+  noteStyleChecked = true;
+  try {
+    const c = getComputedStyle(tunerNoteEl);
+    const fill = c.webkitTextFill || c.webkitTextFillColor || c.color;
+    const bg = c.backgroundImage;
+    const transparent = /rgba\(0, 0, 0, 0\)|(^|\s)transparent($|\s)/.test(String(fill));
+    if (transparent && (!bg || bg === 'none')) tunerNoteEl.classList.add('hard-color');
+  } catch (e) { /* не критично */ }
+}
+
+function paintNote(note) {
+  ensureNotePainable();
+  const m = /^([A-G])([#b]?)(\d*)$/.exec(note);
+  if (!m) { tunerNoteEl.textContent = note; return; }
+  if (uiState.noteHTML === note) return;
+  uiState.noteHTML = note;
+  tunerNoteEl.innerHTML = '';
+  tunerNoteEl.appendChild(document.createTextNode(m[1]));
+  if (m[2] || m[3]) {
+    const alt = document.createElement('span');
+    alt.className = 'tn-alt';
+    alt.textContent = m[2] + ('' + m[3] ? m[3] : '');
+    tunerNoteEl.appendChild(alt);
+  }
+}
+
+function updateTunerUI(freq, clarity) {
   if (!freq || freq <= 0) {
+    // держим последнюю ноту короткое время — иначе индикатор «мигает» между колебаниями
+    if (lastGoodPitch && Date.now() - goodPitchAt < HOLD_MS) return;
+    lastGoodPitch = 0;
     lastCents = null;
-    tunerNoteEl.textContent = '—';
-    tunerFreqEl.textContent = '';
-    tunerCentsEl.textContent = t('tuner.listening');
-    tunerCentsEl.classList.remove('intune');
-    tunerNeedle.style.transform = 'translateX(-50%) rotate(0deg)';
-    tunerNeedle.className = 'tuner-needle';
+    setNoteState(false); setTunerState('');
+    if (uiState.note !== '—') {
+      uiState.note = '—';
+      tunerNoteEl.textContent = '—';
+      uiState.noteHTML = '';
+    }
+    if (uiState.freq !== '') { uiState.freq = ''; tunerFreqEl.textContent = ''; }
+    const label = t('tuner.listening');
+    if (uiState.label !== label) { uiState.label = label; tunerCentsEl.textContent = label; }
+    if (tunerCentsEl.classList.contains('intune')) {
+      tunerCentsEl.classList.remove('intune');
+      uiState.cls = '';
+    }
+    setNeedle('', 0);
     return;
   }
   const { note, cents } = frequencyToNoteInfo(freq);
   lastCents = cents;
-  tunerNoteEl.textContent = note;
-  tunerFreqEl.textContent = freq.toFixed(1) + ' Hz';
+  lastGoodPitch = freq; goodPitchAt = Date.now();
+  setNoteState(true);
+
+  if (uiState.note !== note) {
+    uiState.note = note;
+    paintNote(note);
+    tunerNoteEl.classList.remove('locked');
+    void tunerNoteEl.offsetWidth;              // перезапуск короткой анимации «поимки»
+    tunerNoteEl.classList.add('locked');
+  }
+  const freqText = freq.toFixed(1) + ' Hz';
+  if (uiState.freq !== freqText) { uiState.freq = freqText; tunerFreqEl.textContent = freqText; }
+  // строка статуса при пойманной ноте не дублирует индикатор микрофона
+
   const absCents = Math.abs(cents);
-  let cls = 'tuner-needle';
-  if (absCents < 5) { cls += ' intune'; tunerCentsEl.classList.add('intune'); }
-  else if (cents < 0) { cls += ' flat'; tunerCentsEl.classList.remove('intune'); }
-  else { cls += ' sharp'; tunerCentsEl.classList.remove('intune'); }
-  tunerCentsEl.textContent = centsLabel(cents);
-  tunerNeedle.className = cls;
-  const clamped = Math.max(-50, Math.min(50, cents));
-  const angle = (clamped / 50) * MAX_ANGLE;
-  tunerNeedle.style.transform = `translateX(-50%) rotate(${angle}deg)`;
+  const inTune = absCents < 5;
+  const cls = inTune ? 'intune' : (cents < 0 ? 'flat' : 'sharp');
+  setTunerState(cls);
+  const label = centsLabel(cents);
+  if (uiState.label !== label) {
+    uiState.label = label;
+    tunerCentsEl.textContent = label;
+    tunerCentsEl.classList.toggle('intune', inTune);
+  }
+  setNeedle(cls, (Math.max(-50, Math.min(50, cents)) / 50) * MAX_ANGLE);
 }
 
-function tunerLoop() {
-  if (!tunerAnalyser || !tunerDetector || !tunerBuffer) return;
-  tunerAnalyser.getFloatTimeDomainData(tunerBuffer);
-  const [pitch, clarity] = tunerDetector.findPitch(tunerBuffer, tunerAudioCtx.sampleRate);
-  if (clarity > 0.85 && pitch > 60 && pitch < 1500) updateTunerUI(pitch);
-  else updateTunerUI(null);
+let lastDetect = 0;
+
+let loopErrors = 0;
+
+function tunerLoop(ts) {
+  if (!tunerActive) return;
   tunerRafId = requestAnimationFrame(tunerLoop);
+  try {
+    tunerTick(ts);
+  } catch (err) {
+    // никогда не оставляем индикатор «немым» из-за одной ошибки в кадре
+    console.error('tuner loop:', err);
+    if (++loopErrors > 20) { stopTuner(); showToast(t('tuner.error') + ' ' + err.message, 'error'); }
+  }
+}
+
+function tunerTick(ts) {
+  if (ts - lastDetect < DETECT_INTERVAL_MS) return;
+  lastDetect = ts;
+  if (!tunerAnalyser || !tunerDetector || !tunerBuffer) return;
+
+  tunerAnalyser.getFloatTimeDomainData(tunerBuffer);
+  let pitch = 0, clarity = 0;
+  try {
+    [pitch, clarity] = tunerDetector.findPitch(tunerBuffer, tunerAudioCtx.sampleRate);
+  } catch (err) {
+    // буфер не совпал с ожиданиями детектора — пересобираем под фактический размер
+    console.warn('pitch detection reset:', err);
+    try {
+      tunerDetector = PitchDetector.forFloat32Array(tunerBuffer.length);
+    } catch (e) {
+      console.error('PitchDetector unavailable:', e);
+      stopTuner();
+      showToast(t('tuner.detectorError') + ' ' + e.message, 'error');
+      return;
+    }
+    return;
+  }
+
+  // E2 (82 Гц) — самая низкая открытая струна; верх — последний лад первой струны
+  window.__lastClarity = clarity;
+  const accepted = pitch > 55 && pitch < 2100 && clarity >= CLARITY_MIN;
+  if (clarity > peakClarity) peakClarity = clarity;
+  updateTunerUI(accepted ? pitch : null, clarity);
+  if (accepted) {
+    noSignalHinted = true;                 // сигнал есть — подсказка больше не нужна
+  } else if (!noSignalHinted && Date.now() - startedAt > 4500) {
+    noSignalHinted = true;
+    tunerCentsEl.textContent = t('tuner.noSignal');
+    tunerCentsEl.classList.add('hint');
+  }
+}
+
+function liveUI(on) {
+  tunerPanel.classList.toggle('live', on);
+  tunerStartBtn.disabled = on;
+  tunerStopBtn.disabled = !on;
 }
 
 async function startTuner() {
@@ -123,57 +272,75 @@ async function startTuner() {
       autoGainControl: false
     });
     tunerAudioCtx = new AudioContext();
-    await tunerAudioCtx.resume();
+    if (tunerAudioCtx.state === 'suspended') await tunerAudioCtx.resume();
     tunerAnalyser = tunerAudioCtx.createAnalyser();
+    //Pitchy требует, чтобы размер буфера был БОЛЬШЕ maxPeriod (для 44.1 кГц это
+    // ~2140 отсчётов на A1=82.4 Гц), поэтому 4096 — минимальная безопасная степень 2.
+    // Экономия CPU достигается троттлингом детекции (DETECT_INTERVAL_MS), а не буфером.
     tunerAnalyser.fftSize = 4096;
     const src = tunerAudioCtx.createMediaStreamSource(tunerStream);
     src.connect(tunerAnalyser);
     tunerBuffer = new Float32Array(tunerAnalyser.fftSize);
-    tunerDetector = PitchDetector.forFloat32Array(tunerAnalyser.fftSize);
-    tunerStartBtn.disabled = true;
-    tunerStopBtn.disabled = false;
+    try {
+      tunerDetector = PitchDetector.forFloat32Array(tunerAnalyser.fftSize);
+    } catch (err) {
+      // запасной вариант: библиотека просит буфер больше — уменьшаем до разрешённого
+      tunerAnalyser.fftSize = 8192;
+      tunerBuffer = new Float32Array(tunerAnalyser.fftSize);
+      tunerDetector = PitchDetector.forFloat32Array(tunerAnalyser.fftSize);
+    }
+
+    liveUI(true);
     tunerActive = true;
+    startedAt = Date.now();
+    noSignalHinted = false;
+    peakClarity = 0;
+    loopErrors = 0;
+    uiState = { note: '', freq: '', cls: '', label: '', cents: 0 };
     tunerCentsEl.textContent = t('tuner.listening');
-    tunerLoop();
+    lastDetect = 0;
+    tunerRafId = requestAnimationFrame(tunerLoop);
   } catch (err) {
     console.error('Tuner error:', err);
-    alert(t('tuner.micError') + ' ' + err.message);
+    tunerActive = false;
+    liveUI(false);
+    showToast(t('tuner.micError') + ' ' + err.message, 'error');
   }
 }
 
 function stopTuner() {
-  if (tunerRafId) { cancelAnimationFrame(tunerRafId); tunerRafId = null; }
-  if (tunerStream) { tunerStream.getTracks().forEach(t => t.stop()); tunerStream = null; }
-  if (tunerAudioCtx) { tunerAudioCtx.close(); tunerAudioCtx = null; }
-  tunerAnalyser = null; tunerDetector = null; tunerBuffer = null;
-  tunerStartBtn.disabled = false;
-  tunerStopBtn.disabled = true;
   tunerActive = false;
+  if (tunerRafId) { cancelAnimationFrame(tunerRafId); tunerRafId = 0; }
+  if (tunerStream) { tunerStream.getTracks().forEach(tr => tr.stop()); tunerStream = null; }
+  if (tunerAudioCtx && tunerAudioCtx.state !== 'closed') { tunerAudioCtx.close().catch(() => {}); }
+  tunerAudioCtx = null; tunerAnalyser = null; tunerDetector = null; tunerBuffer = null;
+  liveUI(false);
   lastCents = null;
+  uiState = { note: '', freq: '', cls: '', label: '', cents: 0, caught: null, tstate: '', noteHTML: '' };
+  setTunerState('');
   tunerNoteEl.textContent = '—';
+  tunerNoteEl.classList.remove('locked');
+  tunerPanel.classList.remove('st-intune', 'st-flat', 'st-sharp');
   tunerFreqEl.textContent = '';
   tunerCentsEl.textContent = t('tuner.hint');
-  tunerCentsEl.classList.remove('intune');
-  tunerNeedle.style.transform = 'translateX(-50%) rotate(0deg)';
+  tunerCentsEl.classList.remove('intune', 'hint');
   tunerNeedle.className = 'tuner-needle';
+  tunerNeedle.style.transform = 'translateX(-50%) rotate(0deg)';
 }
 
 tunerStartBtn.addEventListener('click', startTuner);
 tunerStopBtn.addEventListener('click', stopTuner);
 
 // При смене языка — перерисовываем подпись статуса
+// если 4.5 с полной уверенности нет — подсказка, а не вечное «Слушаю…»
 window.addEventListener('langchange', () => {
+  uiState.label = '';
+  uiState.noteHTML = '';            // пересобрать подпись с новым языком не нужно, но сбросим кеш на всякий случай
   if (!tunerActive) {
-    // тюнер выключен — показываем подсказку
     tunerCentsEl.textContent = t('tuner.hint');
     return;
   }
-  // тюнер включён — либо "Слушаю...", либо актуальная метка
-  if (lastCents === null) {
-    tunerCentsEl.textContent = t('tuner.listening');
-  } else {
-    tunerCentsEl.textContent = centsLabel(lastCents);
-  }
+  tunerCentsEl.textContent = lastCents === null ? t('tuner.listening') : centsLabel(lastCents);
 });
 
 window.addEventListener('audioinput:changed', async () => {
@@ -181,3 +348,29 @@ window.addEventListener('audioinput:changed', async () => {
   stopTuner();
   await startTuner();
 });
+
+// Запись/тюнер делят один микрофон — освобождаем его по запросу
+window.addEventListener('audiodevice:request', () => { if (tunerActive) stopTuner(); });
+
+// Не держим микрофон включённым, когда окно скрыто
+// Выход из окна — отпускаем микрофон. Специально НЕ реагируем на visibilitychange:
+// в Electron (occlusion на Linux/Windows) событие 'visible' может не прийти, и тюнер
+// «замирал» без нот. rAF в скрытом окне троттлится сам.
+window.addEventListener('pagehide', () => { if (tunerActive) stopTuner(); });
+
+// Диагностика для devtools: почему «нет нот» видно одним обращением
+// (например: window.__tuner → { live, fps: 0, clarity: 0.12 } ⇒ тихий вход)
+window.__tuner = {
+  get state() {
+    return {
+      active: tunerActive,
+      sampleRate: tunerAudioCtx ? tunerAudioCtx.sampleRate : 0,
+      fftSize: tunerAnalyser ? tunerAnalyser.fftSize : 0,
+      detector: !!tunerDetector,
+      lastPitch: Math.round(lastGoodPitch * 10) / 10,
+      lastClarity: Math.round((window.__lastClarity || 0) * 100) / 100,
+      note: typeof tunerNoteEl !== 'undefined' && tunerNoteEl ? tunerNoteEl.textContent : '',
+      threshold: CLARITY_MIN
+    };
+  }
+};

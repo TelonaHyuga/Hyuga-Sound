@@ -6,8 +6,15 @@ const STORAGE_KEY = 'hyuga-sound-lang';
 
 const DICT = {
   ru: {
+    // ---- Общие ----
+    'common.cancel': 'Отмена',
+    'common.ok': 'OK',
+    'common.confirm': 'Подтвердить',
+    'common.ctrlEnter': 'Enter — новая строка, Ctrl+Enter — добавить',
+
     // ---- Общее ----
     'app.title': 'Hyuga Sound',
+    'app.tagline': 'стройка · аккорды · бой',
     'about.title': 'Hyuga Sound',
     'about.version': 'Версия:',
     'about.author': 'Автор:',
@@ -17,16 +24,29 @@ const DICT = {
     'about.langLabel': 'Язык:',
     'about.langRu': 'Русский',
     'about.langEn': 'English',
+    'firstRun.title': 'Выберите язык / Choose language',
+    'firstRun.sub': 'Позже можно изменить в меню «О программе».',
 
     // ---- Инфо-панель ----
-    'info.recording': 'Запись:',
-    'info.duration': 'Длительность:',
+    'info.recording': 'запись',
+    'info.duration': 'длительность',
 
     // ---- Аудио ----
     'audio.record': 'Записать',
     'audio.stop': 'Стоп',
     'audio.play': 'Слушать',
     'audio.error': 'Ошибка:',
+    'audio.noRecording': 'Сначала что-нибудь запишите',
+    'audio.allowMic': 'Разрешить доступ к микрофону',
+    'audio.micBlocked': 'Нет доступа к микрофону',
+    'audio.waveHint': 'Пока тихо. Нажмите «Записать» и сыграйте отрезок',
+    'audio.recordingHint': 'Играйте — запись идёт, сохраняется только для прослушивания',
+    'audio.micHint': 'Разрешите доступ к микрофону в настройках системы либо выберите другое устройство в «О программе»',
+    'audio.recorded': 'Запись готова: {time}',
+    'audio.playError': 'Не удалось воспроизвести запись:',
+    'status.saved': 'сессия сохранена',
+    'status.saving': 'сохраняю…',
+    'status.notSaved': 'не сохранено',
 
     // ---- Сцена ----
     'scene.export': 'Экспорт .hsnd',
@@ -43,6 +63,7 @@ const DICT = {
     // ---- Куплеты ----
     'verses.heading': 'Закреплённые аккорды',
     'verses.add': 'Добавить куплет',
+    'verses.default': 'Куплет {n}',
     'verses.empty': 'Нет куплетов. Нажмите «+ Добавить куплет».',
     'verses.titlePlaceholder': 'Название...',
     'verses.titleTitle': 'Кликните, чтобы переименовать',
@@ -51,31 +72,39 @@ const DICT = {
     'verses.select': 'Выбрать',
     'verses.active': '✓ Активен',
     'verses.clear': 'Очистить',
-    'verses.clearConfirm': 'Очистить все аккорды в «',
+    'verses.clearConfirm': 'Очистить все аккорды в',
     'verses.deleteTitle': 'Удалить куплет',
-    'verses.deleteConfirm': 'Удалить «',
-    'verses.deleteConfirm2': '» со всеми аккордами?',
+    'verses.deleteConfirm2': 'со всеми аккордами?',
     'verses.pinnedHint': 'Нажмите на аккорд ниже, чтобы добавить в этот куплет',
     'verses.pinnedTitle': 'Потяните, чтобы изменить порядок · Клик — удалить',
+    'verses.pinnedDelTitle': 'Удалить аккорд',
+    'verses.pinned': 'Добавлено в «{verse}»',
 
     // ---- Бой ----
     'battle.heading': 'Бой',
+    'battle.legend': 'вниз · вверх · заглушка, отметки каждые 4 удара',
     'battle.modePick': 'Медиатор',
     'battle.modeFinger': 'Пальцами',
-    'battle.minusTitle': 'Убрать стрелку',
-    'battle.plusTitle': 'Добавить стрелку',
+    'battle.minusTitle': 'Убрать стрелку (вниз)',
+    'battle.plusTitle': 'Добавить стрелку (вверх)',
     'battle.arrows': 'стрелок',
+    'battle.count': '{n} стрелок',
     'battle.addSep': 'Приглушение',
     'battle.addSepTitle': 'Добавить разделитель (приглушение)',
     'battle.sepLabel': 'глуш.',
     'battle.sepTitle': 'Потяните, чтобы переместить разделитель',
     'battle.sepDelTitle': 'Удалить разделитель',
     'battle.thumb': 'Большой',
+    'battle.thumbShort': 'больш.',
+    'battle.indexShort': 'указ.',
     'battle.index': 'Указательный',
-    'battle.fingerTitle': 'Клик — сменить палец (Большой → Указательный → —)',
+    'battle.fingerTitle': 'Палец: клик, чтобы сменить (— → большой → указательный)',
+    'battle.arrowTitle': 'Клик — сменить направление · Перетащить — изменить порядок',
+    'battle.arrowDown': 'Вниз',
+    'battle.arrowUp': 'Вверх',
+    'battle.arialabel': 'Паттерн боя',
 
     // ---- Аккорды ----
-    'chords.heading': 'Аккорды',
 
     // ---- Тюнер ----
     'tuner.heading': 'Тюнер',
@@ -83,11 +112,15 @@ const DICT = {
     'tuner.stop': 'Остановить',
     'tuner.hint': 'Нажмите «Включить тюнер»',
     'tuner.listening': 'Слушаю...',
+    'tuner.noSignal': 'Тишина — сыграйте струну. Если нот нет, проверьте микрофон в «О программе»',
+    'tuner.live': 'микрофон активен',
     'tuner.intune': '✓ В строю',
     'tuner.flat': '♭ {cents} центов (ниже)',
     'tuner.sharp': '♯ +{cents} центов (выше)',
     'tuner.micError': 'Не удалось получить доступ к микрофону:',
-    
+    'tuner.error': 'Ошибка тюнера:',
+    'tuner.detectorError': 'Библиотека определения высоты не загружена:',
+
     // ---- Структура песни ----
     'structure.heading': 'Структура песни',
     'structure.addLine': 'Добавить строку',
@@ -97,40 +130,48 @@ const DICT = {
     'structure.editHeading': 'Кликните, чтобы изменить заголовок',
     'structure.editLine': 'Редактировать строку',
     'structure.deleteLine': 'Удалить строку',
-    'structure.addPrompt': 'Что добавить?',
+    'structure.addPrompt': 'Какую строку добавить?',
     'structure.addHeading': 'Заголовок (Куплет 1, Припев...)',
-    'structure.addChordline': 'Строка с аккордами (+ текст)',
     'structure.addLyrics': 'Только текст',
     'structure.addEmpty': 'Пустая строка',
     'structure.promptHeading': 'Заголовок секции:',
-    'structure.promptChords': 'Аккорды через пробел (например: Am C G):',
     'structure.promptLyrics': 'Текст строки (можно оставить пустым):',
-    
+    'structure.lines': 'Строк: {n}',
+    'structure.noChords': 'Аккордов пока нет',
+
     'structure.open': 'Открыть структуру песни',
+    'structure.close': 'Свернуть панель структуры',
+    'structure.closeBtn': 'Свернуть панель структуры',
     'chordsTable.open': 'Таблица аккордов',
     'chordsTable.title': 'Все аккорды',
     'chordsTable.search': 'Поиск аккорда (Am, C, ...)',
     'chordsTable.empty': 'Ничего не найдено',
     'chordsTable.clickToPin': 'Кликните, чтобы добавить в активный куплет',
-    
+    'chordsTable.found': 'Найдено: {n}',
+
     // ---- Каподастр ----
+    'capo.title': 'Каподастр',
     'capo.none': 'Каподастр: нет',
     'capo.fret': 'Каподастр: {n} лад',
     'capo.prompt': 'На каком ладу каподастр?',
     'capo.invalid': 'Введите число от 0 до 12. 0 = без каподастра.',
-    
+
     // ---- Устройство ввода ----
     'about.audioInputLabel': 'Устройство ввода (микрофон)',
     'about.audioInputDefault': 'По умолчанию (системное)',
     'about.audioInputNoDevices': 'Нет доступных устройств',
     'about.audioInputMicrophone': 'Микрофон {n}',
-    'about.audioInputHintDefault': 'Используется системное устройство',
-    'about.audioInputHintActive': 'Активно: {name}',
-    
+    'about.audioInputNeedPermission': 'Названия устройств скрыты, пока нет доступа к микрофону',
   },
 
   en: {
+    'common.cancel': 'Cancel',
+    'common.ok': 'OK',
+    'common.confirm': 'Confirm',
+    'common.ctrlEnter': 'Enter — new line, Ctrl+Enter — add',
+
     'app.title': 'Hyuga Sound',
+    'app.tagline': 'tuning · chords · strumming',
     'about.title': 'Hyuga Sound',
     'about.version': 'Version:',
     'about.author': 'Author:',
@@ -140,14 +181,27 @@ const DICT = {
     'about.langLabel': 'Language:',
     'about.langRu': 'Русский',
     'about.langEn': 'English',
+    'firstRun.title': 'Выберите язык / Choose language',
+    'firstRun.sub': 'You can change it later in the "About" menu.',
+    'status.saved': 'session saved',
+    'status.saving': 'saving…',
+    'status.notSaved': 'not saved',
 
-    'info.recording': 'Recording:',
-    'info.duration': 'Duration:',
+    'info.recording': 'recording',
+    'info.duration': 'duration',
 
     'audio.record': 'Record',
     'audio.stop': 'Stop',
     'audio.play': 'Listen',
     'audio.error': 'Error:',
+    'audio.noRecording': 'Record something first',
+    'audio.allowMic': 'Allow microphone access',
+    'audio.micBlocked': 'No microphone access',
+    'audio.waveHint': 'Пока тихо. Нажмите «Записать» и сыграйте отрезок',
+    'audio.recordingHint': 'Играйте — запись идёт, сохраняется только для прослушивания',
+    'audio.micHint': 'Allow the microphone in system/browser settings and pick a device in "About"',
+    'audio.recorded': 'Recording ready: {time}',
+    'audio.playError': 'Playback failed:',
 
     'scene.export': 'Export .hsnd',
     'scene.import': 'Import .hsnd',
@@ -162,6 +216,7 @@ const DICT = {
 
     'verses.heading': 'Pinned chords',
     'verses.add': 'Add verse',
+    'verses.default': 'Verse {n}',
     'verses.empty': 'No verses. Click "+ Add verse".',
     'verses.titlePlaceholder': 'Title...',
     'verses.titleTitle': 'Click to rename',
@@ -170,39 +225,52 @@ const DICT = {
     'verses.select': 'Select',
     'verses.active': '✓ Active',
     'verses.clear': 'Clear',
-    'verses.clearConfirm': 'Clear all chords in "',
+    'verses.clearConfirm': 'Clear all chords in',
     'verses.deleteTitle': 'Delete verse',
-    'verses.deleteConfirm': 'Delete "',
-    'verses.deleteConfirm2': '" with all its chords?',
+    'verses.deleteConfirm2': 'with all its chords?',
     'verses.pinnedHint': 'Click a chord below to add it to this verse',
     'verses.pinnedTitle': 'Drag to reorder · Click to delete',
+    'verses.pinnedDelTitle': 'Remove chord',
+    'verses.pinned': 'Added to "{verse}"',
 
     'battle.heading': 'Strumming',
+    'battle.legend': 'down · up · mute, bar marks every 4 strokes',
     'battle.modePick': 'Plectrum',
     'battle.modeFinger': 'Fingers',
-    'battle.minusTitle': 'Remove arrow',
-    'battle.plusTitle': 'Add arrow',
+    'battle.minusTitle': 'Remove arrow (down)',
+    'battle.plusTitle': 'Add arrow (up)',
     'battle.arrows': 'arrows',
+    'battle.count': '{n} arrows',
     'battle.addSep': 'Mute',
     'battle.addSepTitle': 'Add separator (mute)',
     'battle.sepLabel': 'mute',
     'battle.sepTitle': 'Drag to move separator',
     'battle.sepDelTitle': 'Delete separator',
     'battle.thumb': 'Thumb',
+    'battle.thumbShort': 'thumb',
+    'battle.indexShort': 'index',
     'battle.index': 'Index',
-    'battle.fingerTitle': 'Click to cycle finger (Thumb → Index → —)',
+    'battle.fingerTitle': 'Finger: click to cycle (— → Thumb → Index)',
+    'battle.arrowTitle': 'Click to flip · Drag to reorder',
+    'battle.arrowDown': 'Down',
+    'battle.arrowUp': 'Up',
+    'battle.arialabel': 'Strumming pattern',
 
-    'chords.heading': 'Chords',
 
     'tuner.heading': 'Tuner',
     'tuner.start': 'Start tuner',
     'tuner.stop': 'Stop',
     'tuner.hint': 'Click "Start tuner"',
     'tuner.listening': 'Listening...',
+    'tuner.noSignal': 'No signal — play a string. If nothing appears, check the mic in "About"',
+    'tuner.live': 'microphone active',
     'tuner.intune': '✓ In tune',
     'tuner.flat': '♭ {cents} cents (flat)',
     'tuner.sharp': '♯ +{cents} cents (sharp)',
     'tuner.micError': 'Failed to access microphone:',
+    'tuner.error': 'Tuner error:',
+    'tuner.detectorError': 'Pitch detection library failed to load:',
+
     'structure.heading': 'Song structure',
     'structure.addLine': 'Add line',
     'structure.addLineTitle': 'Add structure line',
@@ -211,38 +279,41 @@ const DICT = {
     'structure.editHeading': 'Click to edit heading',
     'structure.editLine': 'Edit line',
     'structure.deleteLine': 'Delete line',
-    'structure.addPrompt': 'What to add?',
+    'structure.addPrompt': 'What line to add?',
     'structure.addHeading': 'Heading (Verse 1, Chorus...)',
-    'structure.addChordline': 'Chord line (+ lyrics)',
     'structure.addLyrics': 'Lyrics only',
     'structure.addEmpty': 'Empty line',
     'structure.promptHeading': 'Section heading:',
-    'structure.promptChords': 'Chords separated by spaces (e.g. Am C G):',
     'structure.promptLyrics': 'Line lyrics (may be empty):',
-    
+    'structure.lines': 'Lines: {n}',
+    'structure.noChords': 'No chords yet',
+
     'structure.open': 'Open song structure',
+    'structure.close': 'Collapse song structure panel',
+    'structure.closeBtn': 'Collapse song structure panel',
     'chordsTable.open': 'Chords table',
     'chordsTable.title': 'All chords',
     'chordsTable.search': 'Search chord (Am, C, ...)',
     'chordsTable.empty': 'Nothing found',
     'chordsTable.clickToPin': 'Click to add to active verse',
-    
+    'chordsTable.found': 'Found: {n}',
+
+    'capo.title': 'Capo',
     'capo.none': 'Capo: none',
     'capo.fret': 'Capo: fret {n}',
     'capo.prompt': 'Which fret is the capo on?',
     'capo.invalid': 'Enter a number from 0 to 12. 0 = no capo.',
-    
-    // ---- Audio input ----
+
     'about.audioInputLabel': 'Input device (microphone)',
     'about.audioInputDefault': 'Default (system)',
     'about.audioInputNoDevices': 'No devices available',
     'about.audioInputMicrophone': 'Microphone {n}',
-    'about.audioInputHintDefault': 'Using system default device',
-    'about.audioInputHintActive': 'Active: {name}',
+    'about.audioInputNeedPermission': 'Device names are hidden until microphone access is granted',
   },
 };
 
 let currentLang = 'ru';
+let initialized = false;
 
 export function getLang() {
   return currentLang;
@@ -256,7 +327,7 @@ export function t(key, params) {
     s = (DICT.ru[key] !== undefined ? DICT.ru[key] : key);
   }
   if (params && typeof s === 'string') {
-    s = s.replace(/\{(\w+)\}/g, (_, k) => params[k] !== undefined ? params[k] : '');
+    s = s.replace(/\{(\w+)\}/g, (_, k) => (params[k] !== undefined ? params[k] : ''));
   }
   return s;
 }
@@ -273,6 +344,9 @@ function applyTranslations(root) {
   scope.querySelectorAll('[data-i18n-placeholder]').forEach(el => {
     el.placeholder = t(el.dataset.i18nPlaceholder);
   });
+  scope.querySelectorAll('[data-i18n-label]').forEach(el => {
+    el.setAttribute('aria-label', t(el.dataset.i18nLabel));
+  });
   // Переключатели языка
   scope.querySelectorAll('[data-lang-switch]').forEach(el => {
     el.classList.toggle('active', el.dataset.langSwitch === currentLang);
@@ -281,16 +355,22 @@ function applyTranslations(root) {
 
 export function setLang(lang) {
   if (lang !== 'ru' && lang !== 'en') return;
+  const changed = lang !== currentLang;
   currentLang = lang;
-  localStorage.setItem(STORAGE_KEY, lang);
+  try { localStorage.setItem(STORAGE_KEY, lang); } catch (e) { /* приватный режим */ }
   document.documentElement.lang = lang;
   applyTranslations();
-  // Сообщаем остальным модулям
-  window.dispatchEvent(new CustomEvent('langchange', { detail: { lang } }));
+  if (changed || !initialized) {
+    // Сообщаем остальным модулям
+    window.dispatchEvent(new CustomEvent('langchange', { detail: { lang } }));
+  }
 }
 
 export function initI18n() {
-  const saved = localStorage.getItem(STORAGE_KEY);
+  if (initialized) return;
+  initialized = true;
+  let saved = null;
+  try { saved = localStorage.getItem(STORAGE_KEY); } catch (e) { /* ignore */ }
   currentLang = (saved === 'en') ? 'en' : 'ru';
   document.documentElement.lang = currentLang;
 
@@ -308,3 +388,7 @@ export function initI18n() {
 export function applyI18nTo(el) {
   applyTranslations(el);
 }
+
+// Самоинициализация: i18n подключается раньше всех модулей, которые рендерят
+// подписи в момент импорта (capo.js, battle.js, verses.js).
+initI18n();

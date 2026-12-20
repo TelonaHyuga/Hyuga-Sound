@@ -19,11 +19,6 @@ for just run - npm start
 3. for compile all - chmod +x /build-all.sh and run it
 
 # FOR LINUX
--- I dont know --
-
-1. chmod +x install.large.sh
-2. install.large.sh require sudo pacman -S imagemagick
-
 -- Install .desktop, svg icon and XDG to your user --
 
 1. chmod +x install.sh

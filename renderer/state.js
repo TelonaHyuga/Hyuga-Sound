@@ -82,11 +82,11 @@ export function removeVerseFromStructure(verseId) {
   const idx = findStructureHeadingIndex(verseId);
   if (idx === -1) return;
 
-  // Удаляем heading
-  state.structure.lines.splice(idx, 1);
-
-  // Удаляем идущие следом строки с тем же verseId (chordline, lyrics, пустые), до следующего heading
-  while (idx < state.structure.lines.length && state.structure.lines[idx].type !== 'heading') {
-    state.structure.lines.splice(idx, 1);
+  // Считаем размер блока: heading + идущие строки того же куплета до следующего heading
+  let end = idx + 1;
+  while (end < state.structure.lines.length && state.structure.lines[end].type !== 'heading') {
+    end++;
   }
+  // Один splice вместо N сдвигов массива
+  state.structure.lines.splice(idx, end - idx);
 }

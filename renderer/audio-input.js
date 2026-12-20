@@ -23,8 +23,8 @@ export function setSavedDeviceId(deviceId) {
 export async function listAudioInputs(requestPermission = false) {
   if (requestPermission) {
     try {
-      const s = await navigator.mediaDevices.getUserMedia({ audio: true });
-      s.getTracks().forEach(t => t.stop());
+      const s = await getUserMediaWithPreferredDevice();
+      s.getTracks().forEach(tr => tr.stop());
       await new Promise(r => setTimeout(r, 60));
     } catch (e) {
       // Пользователь отклонил — метки останутся пустыми, это ок.
@@ -70,10 +70,12 @@ export async function renderInputDeviceSelect(container, opts = {}) {
   btn.type = 'button';
   btn.className = 'audio-input-btn';
   btn.id = 'audioInputBtn';
+  btn.setAttribute('aria-haspopup', 'listbox');
   container.appendChild(btn);
 
   const dropdown = document.createElement('div');
   dropdown.className = 'audio-input-dropdown hidden';
+  dropdown.setAttribute('role', 'listbox');
   document.body.appendChild(dropdown);
 
   let devices = [];
@@ -123,12 +125,25 @@ export async function renderInputDeviceSelect(container, opts = {}) {
 
   function renderOptions() {
     dropdown.innerHTML = '';
+    const permissionless = devices.length > 0 && !devices.some(d => d.label);
     dropdown.appendChild(makeOption('', t('about.audioInputDefault')));
-    if (devices.length === 0) {
+    if (devices.length === 0 || permissionless) {
       const empty = document.createElement('div');
       empty.className = 'audio-input-empty';
-      empty.textContent = t('about.audioInputNoDevices');
+      empty.textContent = t(permissionless ? 'about.audioInputNeedPermission' : 'about.audioInputNoDevices');
       dropdown.appendChild(empty);
+      if (permissionless) {
+        const allow = document.createElement('button');
+        allow.type = 'button';
+        allow.className = 'audio-input-option audio-input-allow';
+        allow.textContent = t('audio.allowMic');
+        allow.addEventListener('click', async () => {
+          allow.disabled = true;
+          await refresh(true);
+          renderOptions();
+        });
+        dropdown.appendChild(allow);
+      }
       return;
     }
     devices.forEach((d, i) => {
@@ -205,7 +220,7 @@ export async function renderInputDeviceSelect(container, opts = {}) {
 
   // Первичная загрузка
   const initial = await listAudioInputs(false);
-  const hasLabels = initial.some(d => d.deviceId);
+  const hasLabels = initial.some(d => d.label);
   const isVisible = container.offsetParent !== null;
 
   if (!hasLabels && !permissionAttempted && isVisible) {
@@ -218,9 +233,17 @@ export async function renderInputDeviceSelect(container, opts = {}) {
 
   // Экземпляр с методами destroy + updateLabels
   activeInstance = {
+    async refresh() {
+      await refresh(true);
+      if (open) renderOptions();
+    },
     destroy() {
       closeDropdown();
       if (dropdown.parentElement === document.body) dropdown.remove();
+    },
+    async refresh() {
+      await refresh(true);
+      if (open) renderOptions();
     },
     updateLabels() {
       // Синхронно обновляем только тексты, без innerHTML='' и без await.
@@ -242,20 +265,19 @@ window.addEventListener('langchange', () => {
 // Браузер сам уведомляет, когда устройства подключили/отключили
 if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) {
   navigator.mediaDevices.addEventListener('devicechange', () => {
+    if (activeInstance) { activeInstance.refresh(); return; }
     const container = document.getElementById('audioInputContainer');
-    if (container && container.offsetParent !== null) {
-      renderInputDeviceSelect(container);
-    }
+    if (container && container.offsetParent !== null) renderInputDeviceSelect(container);
   });
 }
 
-// При открытии модалки «О программе» — перерисовываем
-const aboutBtn = document.getElementById('aboutBtn');
-if (aboutBtn) {
-  aboutBtn.addEventListener('click', () => {
-    setTimeout(() => {
-      const container = document.getElementById('audioInputContainer');
-      if (container) renderInputDeviceSelect(container);
-    }, 0);
-  });
-}
+// После успешного getUserMedia (запись/тюнер) метки устройств становятся доступными
+window.addEventListener('audioinput:refresh', () => {
+  if (activeInstance) activeInstance.refresh();
+});
+
+// Модалка «О программе» открылась — наполняем селект
+window.addEventListener('about:opened', () => {
+  const container = document.getElementById('audioInputContainer');
+  if (container) renderInputDeviceSelect(container);
+});
